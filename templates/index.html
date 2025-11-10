@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tumor Detector</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: grid; place-items: center; min-height: 90vh; background-color: #f4f7f6; }
+        .container { background: #fff; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); text-align: center; }
+        h1 { color: #333; }
+        input[type="file"] { margin: 1rem 0; }
+        button { background-color: #007aff; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+        button:disabled { background-color: #ccc; }
+        
+        /* --- NEW: Image Preview Style --- */
+        #imagePreview {
+            width: 256px;
+            height: 256px;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            margin: 1rem auto;
+            background-color: #fafafa;
+            /* Hide it until an image is loaded */
+            display: none; 
+        }
+        #imagePreview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 6px;
+        }
+
+        #result { margin-top: 1.5rem; font-size: 1.2rem; font-weight: 600; }
+        #result.tumor { color: #d90429; }
+        #result.no-tumor { color: #2a9d8f; }
+        #confidence { font-size: 1rem; color: #555; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🧠 Brain Tumor Detector</h1>
+        
+        <div id="imagePreview">
+            <img src="" alt="Image Preview" id="previewImageElement" />
+        </div>
+        
+        <input type="file" id="fileInput" accept="image/*">
+        <br>
+        <button id="predictButton">Predict</button>
+        <div id="result">---</div>
+        <div id="confidence"></div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const predictButton = document.getElementById('predictButton');
+        const resultDiv = document.getElementById('result');
+        const confidenceDiv = document.getElementById('confidence');
+        
+        // --- NEW: Image Preview Elements ---
+        const imagePreviewBox = document.getElementById('imagePreview');
+        const previewImageElement = document.getElementById('previewImageElement');
+
+        // --- NEW: Event listener for file input ---
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files[0];
+            if (file) {
+                // Create a FileReader to read the file
+                const reader = new FileReader();
+                
+                // When the file is read, set it as the 1.
+                reader.onload = (e) => {
+                    previewImageElement.src = e.target.result;
+                    imagePreviewBox.style.display = 'block'; // Show the preview box
+                };
+                
+                // Read the file as a Data URL (a base64 string)
+                reader.readAsDataURL(file);
+            } else {
+                // Hide preview if no file is selected
+                imagePreviewBox.style.display = 'none';
+            }
+        });
+
+        predictButton.addEventListener('click', async () => {
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert('Please select an image file first.');
+                return;
+            }
+
+            // Show loading state
+            resultDiv.textContent = 'Analyzing...';
+            confidenceDiv.textContent = '';
+            resultDiv.className = '';
+            predictButton.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.textContent = data.prediction;
+                    confidenceDiv.textContent = `Confidence: ${data.confidence}`;
+                    if (data.prediction === 'Tumor Detected') {
+                        resultDiv.className = 'tumor';
+                    } else {
+                        resultDiv.className = 'no-tumor';
+                    }
+                } else {
+                    resultDiv.textContent = `Error: ${data.error}`;
+                    resultDiv.className = 'tumor';
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.textContent = 'An error occurred.';
+                resultDiv.className = 'tumor';
+            } finally {
+                predictButton.disabled = false;
+            }
+        });
+    </script>
+
+</body>
+</html>
